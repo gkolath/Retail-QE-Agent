@@ -1,15 +1,17 @@
-"""Command line: `retail-qe run --config x.toml` and `retail-qe demo`."""
+"""Command line: `retail-qe run --config x.toml`, `retail-qe demo`, `retail-qe serve`
+and `retail-qe store`."""
 
 from __future__ import annotations
 
 import argparse
 import sys
+import threading
 import tomllib
 from pathlib import Path
 
 from .agent import ORDER, QEAgent
 from .demo import load_demo_config
-from .mock_store import KNOWN_DEFECTS, MockStore
+from .mock_store import KNOWN_DEFECTS, REPLAY_PORT, MockStore
 from .models import Report, Severity
 
 
@@ -55,7 +57,34 @@ def main(argv: list[str] | None = None) -> int:
     demo.add_argument("--out", default="qe-report", type=Path)
     demo.add_argument("--fail-on", default="high", choices=["medium", "high", "critical", "none"])
 
+    web = sub.add_parser("serve", help="open the Mission Control dashboard on this computer")
+    web.add_argument("--port", default=8420, type=int)
+    web.add_argument("--runs-dir", default="qe-runs", type=Path)
+    web.add_argument("--no-open", action="store_true", help="do not open a browser")
+
+    shop = sub.add_parser("store", help="keep a demo store running, to replay a bug by hand")
+    shop.add_argument("--defects", help="comma-separated bugs to plant")
+    shop.add_argument("--port", default=REPLAY_PORT, type=int)
+
     args = parser.parse_args(argv)
+    if args.cmd == "store":
+        try:
+            with MockStore(port=args.port, defects=_only(args.defects) or []) as store:
+                print(f"Demo store running at {store.base_url}\nPress Ctrl+C to stop it.", flush=True)
+                threading.Event().wait()
+        except KeyboardInterrupt:
+            return 0
+        except (ValueError, OSError, OverflowError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    if args.cmd == "serve":
+        from .server.app import serve
+
+        try:
+            return serve(args.port, args.runs_dir, not args.no_open)
+        except (OSError, OverflowError) as exc:
+            print(f"error: could not start on port {args.port}: {exc}", file=sys.stderr)
+            return 2
     try:
         if args.cmd == "run":
             with open(args.config, "rb") as fh:

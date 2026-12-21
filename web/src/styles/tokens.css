@@ -1,0 +1,16 @@
+:root {
+  color-scheme: dark;
+  --night: #070a15;
+  --floor: #10162c;
+  --raised: #171f3d;
+  --line: #2a3563;
+  --text: #eaedfb;
+  --soft: #a3adcf;
+  --torch: #5c7cff;
+  --torch-bright: #a9b8ff;
+  --red: #ff5a5f;
+  --amber: #ffb52e;
+  --green: #35cf8a;
+  --font: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}

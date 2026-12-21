@@ -11,7 +11,33 @@ releases and that classic UI regression suites miss:
 | 4 | Release risk | Maps changed files to components and journeys, estimates revenue at risk, and returns GO, GO_WITH_CONDITIONS or HOLD. |
 | 5 | Peak readiness | A small ramped load probe with p50/p95/p99, error-rate SLOs and a degradation-knee check. |
 
-Zero runtime dependencies. Python 3.11+.
+Zero runtime dependencies. Python 3.11+. The dashboard also needs Node 20.19+ to build it once.
+
+## Mission Control
+
+A local dashboard where one click sends the agent to hunt for bugs in the built-in demo store.
+
+```bash
+pip install -e .[dev]
+(cd web && npm ci && npm run build)   # once, and after changing web/
+retail-qe serve                       # opens http://127.0.0.1:8420
+```
+
+- The agent explores the store, runs the checks above, then tries 15 harder attacks: double charges,
+  payment races, overselling, stale and mixed-basket totals, price tampering, promo abuse, access to
+  other shoppers' checkouts, multi-turn prompt attacks and more. After a confirmed bug it moves
+  related attacks up the queue.
+- Each suspected bug is repeated on a fresh store and reduced to the simplest version that still fails.
+- **Mystery** mode hides 5 to 8 bugs and scores the agent on what it found, missed and got wrong.
+  **Clean** hides nothing. **Choose** lets you pick.
+- Seven areas are rated. Red: any high or critical bug. Amber: a medium or intermittent bug, or
+  testing that did not finish. Green: every attack was resisted. A stopped hunt is never Green.
+- Reports download as HTML or JSON. Past hunts are kept in `qe-runs/` and can be compared.
+- To replay a bug by hand, run `retail-qe store --defects <names>` and paste the bug's replay script
+  into another terminal.
+
+A typical hunt takes about 15 seconds on Quick, 25 on Deep and 45 on Relentless. A slow store takes
+two to four times as long. The server listens on this computer only and hunts only the demo store.
 
 ## Try it
 
@@ -60,6 +86,9 @@ schema) needs a small adapter in `capabilities/_sources.py` or the relevant capa
   your own incident history before using the output to gate a release.
 - Peak readiness is a lightweight probe from one machine. It does not replace k6, Gatling or a
   proper capacity test.
+- Mission Control chooses its next attack with a scoring rule, not a language model.
+- Its attacks and the demo store's bugs were written together. A perfect mystery score shows the
+  agent reliably finds these kinds of bug. It does not show it would find every bug in a real store.
 - The agent is a deterministic harness, not an autonomous LLM. The only LLM use is the optional
   rubric judge (`pip install -e .[llm]`, `judge = "anthropic"`). That path is **not tested against
   the live API** in this repo. Check the model name against current docs and override it with
