@@ -6,3 +6,8 @@ build/
 dist/
 qe-report/
 .env
+qe-runs/
+node_modules/
+web/dist/
+test-results/
+playwright-report/

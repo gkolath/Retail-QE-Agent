@@ -19,6 +19,28 @@ the config's directory, and prior results) and returns a `CapabilityResult`. A c
 raises is caught and recorded as a `capability_crashed` HIGH finding, so one failure never hides
 the rest.
 
+## Mission Control
+
+```
+web/ (React) ──► server/app.py ──► server/runs.py ──► hunt/engine.Hunter ──► demo store
+      ▲  live events (SSE)              │                     │
+      └─────────────────────────────────┘                     ├── hunt/baseline.py  existing capabilities
+                                                              ├── hunt/attacks/*    15 attacks
+                                                              └── hunt/rag.py       ratings
+```
+
+- `Hunter` is given a base URL and the store's public rules. It never sees what was planted, and a
+  test checks that no hunt module except `score.py` mentions the mock store.
+- `runs.py` plants the bugs, runs one hunt at a time, and scores it with `hunt/score.py` afterwards.
+  Planted names stay out of every response until the hunt ends.
+- Priority = severity x likelihood x 1.5 per related confirmed bug x 0.6 per earlier try.
+- A probe that cannot run makes its area incomplete (Amber), never a pass.
+- The server binds to 127.0.0.1 and refuses other hosts and origins.
+
+To add an attack: subclass `Attack` in `hunt/attacks/`, add it to `ATTACKS`, and plant a matching defect
+in `mock_store.py` under the same name. Then run `python scripts/acceptance.py`, which hunts every
+defect alone, 20 clean stores and 20 mystery stores (about 5 minutes).
+
 ## Findings
 
 `CapabilityResult.check(name, ok, severity, message, **evidence)` records every check and creates a
