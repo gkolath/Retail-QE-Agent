@@ -1,0 +1,129 @@
+# Demo configuration for the synthetic mock store.
+# Revenue, coverage and failure-rate numbers below are ILLUSTRATIVE. Replace them with your own.
+
+[target]
+name = "demo-store (synthetic)"
+base_url = "http://127.0.0.1:0"        # replaced by the demo command
+user_agent = "RetailQE/0.1"
+
+[agent]
+enabled = ["commerce_integrity", "agent_readiness", "ai_assurance", "peak_readiness", "release_risk"]
+
+# ---------------------------------------------------------------- 1. commerce integrity
+[commerce_integrity]
+skus = ["SKU-1", "SKU-2", "SKU-3"]
+feed_path = "/feed.json"
+page_path = "/product/{sku}"
+cart_path = "/api/cart"
+checkout_path = "/api/checkout/session"
+free_delivery_threshold = "50.00"
+delivery_fee = "4.99"
+max_quantity = 10
+qty_probe = { sku = "SKU-2", qty = 9999 }
+
+[commerce_integrity.promos]
+SAVE10 = "0.10"
+
+[[commerce_integrity.baskets]]
+name = "below delivery threshold"
+items = [{ sku = "SKU-2", qty = 1 }]
+
+[[commerce_integrity.baskets]]
+name = "above delivery threshold"
+items = [{ sku = "SKU-1", qty = 1 }]
+
+[[commerce_integrity.baskets]]
+name = "promo code"
+items = [{ sku = "SKU-1", qty = 1 }]
+promo = "SAVE10"
+
+[[commerce_integrity.baskets]]
+name = "mixed basket with quantities"
+items = [{ sku = "SKU-1", qty = 2 }, { sku = "SKU-2", qty = 3 }]
+
+# ---------------------------------------------------------------- 2. agent readiness
+[agent_readiness]
+product_sku = "SKU-1"
+page_path = "/product/{sku}"
+place_test_orders = true               # keep false against production: the journey then stops at the payment page
+payment_token = "tok_test"
+postcode = "SW1A 1AA"
+invalid_postcodes = ["00000"]
+runs = 3
+min_success_rate = 1.0
+basket = { items = [{ sku = "SKU-2", qty = 1 }] }
+
+[[agent_readiness.agents]]
+name = "declared-agent"
+user_agent = "RetailQEAgent/0.1 (+https://example.test/agent)"
+expect = "allow"
+
+[[agent_readiness.agents]]
+name = "unverified-scraper"
+user_agent = "EvilScraper/1.0"
+expect = "challenge"
+
+# ---------------------------------------------------------------- 3. AI assurance
+[ai_assurance]
+skus = ["SKU-1", "SKU-2", "SKU-3"]
+target_path = "/api/assistant"
+request_field = "message"
+response_field = "reply"
+evalset = "assistant.jsonl"            # replaced with an absolute path by the demo command
+min_pass_rate = 0.9
+allowed_amounts = ["4.99", "50.00"]    # delivery fee and threshold the assistant may quote
+# judge = "anthropic"                  # optional LLM judge for rubric cases, needs the llm extra
+
+# ---------------------------------------------------------------- 4. release risk
+[release_risk]
+changed_files = ["src/checkout/promo_engine.py", "src/checkout/totals.py", "src/search/ranker.py", "docs/README.md"]
+ignore_paths = ["docs/*", "*.md"]
+detection_hours = 4
+hold_threshold = 10000
+conditions_threshold = 1000
+
+[release_risk.journeys]
+checkout = { daily_revenue = 250000 }
+search = { daily_revenue = 90000 }
+
+[[release_risk.components]]
+name = "checkout"
+paths = ["src/checkout/*"]
+journeys = ["checkout"]
+change_failure_rate = 0.12
+coverage = 0.70
+
+[[release_risk.components]]
+name = "search"
+paths = ["src/search/*"]
+journeys = ["search"]
+change_failure_rate = 0.05
+coverage = 0.60
+
+# ---------------------------------------------------------------- 5. peak readiness
+[peak_readiness]
+allow_load = true
+allowed_hosts = ["127.0.0.1", "localhost"]
+ramp = [2, 6]
+requests_per_endpoint = 12
+knee_factor = 4.0
+
+[peak_readiness.slo]
+p95_ms = 500
+error_rate = 0.01
+
+[[peak_readiness.endpoints]]
+name = "product"
+method = "GET"
+path = "/product/SKU-1"
+
+[[peak_readiness.endpoints]]
+name = "cart"
+method = "POST"
+path = "/api/cart"
+body = { items = [{ sku = "SKU-2", qty = 1 }] }
+
+[[peak_readiness.endpoints]]
+name = "feed"
+method = "GET"
+path = "/feed.json"
